@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#059669">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="./manifest.json">
+    <title>SSR MART — Fresh Groceries</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div id="storeLogoContainer" class="w-10 h-10 rounded-2xl bg-emerald-600 flex items-center justify-center shadow-sm overflow-hidden shrink-0">
+                    <i data-lucide="shopping-basket" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 id="headerStoreName" class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight tracking-tight">SSR MART</h1>
+                    <p class="text-[11px] text-emerald-600 font-semibold">Fresh Daily Delivery</p>
+                </div>
+            </div>
+
+            <button type="button" onclick="toggleCartDrawer(true)" class="relative px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-bold text-xs sm:text-sm flex items-center gap-2 shadow-sm transition-all active:scale-95">
+                <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+                <span class="hidden sm:inline">My List</span>
+                <span id="cartBadgeCount" class="bg-white text-emerald-700 text-[11px] font-extrabold px-2 py-0.5 rounded-full">0</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Storefront Content -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+        <!-- Search Bar -->
+        <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="storeSearchInput" oninput="renderProducts()" placeholder="Search fresh vegetables, fruits, milk, staples..." class="w-full pl-11 pr-4 py-3 bg-white border border-slate-200 rounded-2xl text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+        </div>
+
+        <!-- Category Filter Pills -->
+        <div class="space-y-2.5">
+            <div id="categoryPills" class="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1"></div>
+            <div id="subCategoryPills" class="hidden flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+        </div>
+
+        <!-- Products Grid -->
+        <section>
+            <div id="productsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4"></div>
+        </section>
+    </main>
+
+    <!-- Cart / My Grocery List Drawer -->
+    <div id="cartOverlay" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm" onclick="toggleCartDrawer(false)"></div>
+    <aside id="cartDrawer" class="fixed top-0 right-0 bottom-0 z-50 w-full max-w-md bg-white shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col">
+        <div class="p-5 border-b border-slate-200 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i data-lucide="shopping-bag" class="w-5 h-5 text-emerald-600"></i>
+                <h2 class="font-extrabold text-slate-900 text-base">My Grocery List</h2>
+            </div>
+            <button type="button" onclick="toggleCartDrawer(false)" class="p-2 rounded-xl text-slate-400 hover:bg-slate-100">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <!-- Scrollable Cart Items & Customer Form -->
+        <div class="flex-1 overflow-y-auto p-5 space-y-5">
+            <div id="cartItemsList" class="space-y-3"></div>
+
+            <!-- Customer Details -->
+            <div id="customerDetailsForm" class="space-y-3 pt-4 border-t border-slate-100">
+                <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Delivery Details</h3>
+                <input type="text" id="custName" placeholder="Your Full Name *" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <input type="tel" id="custPhone" placeholder="Phone Number *" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <textarea id="custAddress" rows="2" placeholder="Full Delivery Address / Landmark *" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                <input type="text" id="custNote" placeholder="Optional note (e.g., call before arriving)" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </div>
+        </div>
+
+        <!-- Drawer Footer: Location Check, Totals & WhatsApp Button -->
+        <div class="p-5 border-t border-slate-200 bg-slate-50 space-y-3.5">
+            <!-- Delivery Zone / Current Location Check -->
+            <div class="p-3 bg-white rounded-2xl border border-slate-200 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-slate-700">Delivery Area Check</span>
+                    <button type="button" onclick="checkCustomerLocation()" id="checkLocBtn" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[11px] font-semibold flex items-center gap-1 transition-all active:scale-95">
+                        <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+                        <span>Use Current Location</span>
+                    </button>
+                </div>
+                <p id="locationZoneStatus" class="text-[11px] text-slate-500">Tap above to verify we deliver to your area and apply your zone's exact delivery fee.</p>
+            </div>
+
+            <!-- Min Order Banner -->
+            <div id="minOrderBanner" class="hidden p-2.5 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl text-xs font-semibold"></div>
+
+            <!-- Totals -->
+            <div class="space-y-1.5 text-sm">
+                <div class="flex items-center justify-between text-slate-600">
+                    <span>Items Subtotal</span>
+                    <span id="cartSubtotalAmount" class="font-semibold">₹0</span>
+                </div>
+                <div class="flex items-center justify-between text-slate-600">
+                    <span>Delivery Charge</span>
+                    <span id="cartDeliveryAmount" class="font-semibold">Free</span>
+                </div>
+                <div class="flex items-center justify-between text-base font-extrabold text-slate-900 pt-1.5 border-t border-slate-200">
+                    <span>Total Payable</span>
+                    <span id="cartTotalAmount" class="text-emerald-700 text-xl">₹0</span>
+                </div>
+            </div>
+
+            <button type="button" onclick="sendOrderViaWhatsApp()" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm rounded-2xl shadow-md flex items-center justify-center gap-2 transition-all active:scale-95">
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span>Send Order on WhatsApp</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2"></div>
+
+    <!-- Storefront Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        let db = null, auth = null, currentUser = null;
+        let settingsDocRef = null, cataloguesColRef = null, productsColRef = null, ordersColRef = null;
+
+        const DEFAULT_SETTINGS = {
+            storeName: "SSR MART",
+            whatsappNumber: "917995623288",
+            logoUrl: "",
+            minOrderAmount: 0,
+            deliveryCharge: 10,
+            deliveryZones: []
+        };
+
+        const DEFAULT_CATALOGUES = [
+            {
+                id: 'cat-veg',
+                name: 'Vegetables',
+                imageUrl: 'https://placehold.co/80x80/dcfce7/15803d?text=Veg',
+                subs: ['Daily Veg', 'Leafy Greens'],
+                subImages: {
+                    'Daily Veg': 'https://placehold.co/60x60/fee2e2/b91c1c?text=DV',
+                    'Leafy Greens': 'https://placehold.co/60x60/dcfce7/166534?text=LG'
+                }
+            },
+            {
+                id: 'cat-fruits',
+                name: 'Fruits',
+                imageUrl: 'https://placehold.co/80x80/ffedd5/c2410c?text=Fruit',
+                subs: ['Seasonal', 'Everyday'],
+                subImages: {
+                    'Seasonal': 'https://placehold.co/60x60/fef3c7/b45309?text=S',
+                    'Everyday': 'https://placehold.co/60x60/fee2e2/991b1b?text=E'
+                }
+            },
+            {
+                id: 'cat-dairy',
+                name: 'Dairy & Eggs',
+                imageUrl: 'https://placehold.co/80x80/e0f2fe/0369a1?text=Dairy',
+                subs: ['Milk', 'Eggs'],
+                subImages: {
+                    'Milk': 'https://placehold.co/60x60/e0f2fe/075985?text=M',
+                    'Eggs': 'https://placehold.co/60x60/fef9c3/854d0e?text=E'
+                }
+            },
+            {
+                id: 'cat-staples',
+                name: 'Staples',
+                imageUrl: 'https://placehold.co/80x80/fef3c7/92400e?text=Rice',
+                subs: ['Rice & Atta', 'Oil & Dal'],
+                subImages: {
+                    'Rice & Atta': 'https://placehold.co/60x60/f3f4f6/374151?text=R',
+                    'Oil & Dal': 'https://placehold.co/60x60/fef3c7/92400e?text=O'
+                }
+            }
+        ];
+
+        const DEFAULT_PRODUCTS = [
+            { id: 'p-1', name: 'Fresh Tomatoes', category: 'Vegetables', subCategory: 'Daily Veg', price: 32, unit: '1 kg', stock: 25, imageUrl: 'https://placehold.co/240x180/fee2e2/b91c1c?text=Tomatoes' },
+            { id: 'p-2', name: 'Onions (Red)', category: 'Vegetables', subCategory: 'Daily Veg', price: 45, unit: '1 kg', stock: 40, imageUrl: 'https://placehold.co/240x180/f3e8ff/6b21a8?text=Onions' },
+            { id: 'p-3', name: 'Fresh Spinach', category: 'Vegetables', subCategory: 'Leafy Greens', price: 20, unit: '1 bunch', stock: 15, imageUrl: 'https://placehold.co/240x180/dcfce7/15803d?text=Spinach' },
+            { id: 'p-4', name: 'Bananas (Robusta)', category: 'Fruits', subCategory: 'Everyday', price: 50, unit: '1 dozen', stock: 30, imageUrl: 'https://placehold.co/240x180/fef9c3/a16207?text=Bananas' },
+            { id: 'p-5', name: 'Sweet Apples', category: 'Fruits', subCategory: 'Seasonal', price: 140, unit: '1 kg', stock: 18, imageUrl: 'https://placehold.co/240x180/fee2e2/dc2626?text=Apples' },
+            { id: 'p-6', name: 'Fresh Milk', category: 'Dairy & Eggs', subCategory: 'Milk', price: 30, unit: '500 ml', stock: 22, imageUrl: 'https://placehold.co/240x180/e0f2fe/0369a1?text=Fresh+Milk' },
+            { id: 'p-7', name: 'Farm Eggs', category: 'Dairy & Eggs', subCategory: 'Eggs', price: 48, unit: '6 pcs', stock: 35, imageUrl: 'https://placehold.co/240x180/fef3c7/92400e?text=Farm+Eggs' },
+            { id: 'p-8', name: 'Sona Masoori Rice', category: 'Staples', subCategory: 'Rice & Atta', price: 65, unit: '1 kg', stock: 50, imageUrl: 'https://placehold.co/240x180/f3f4f6/374151?text=Rice' }
+        ];
+
+        let settings = { ...DEFAULT_SETTINGS };
+        let catalogues = [...DEFAULT_CATALOGUES];
+        let products = [...DEFAULT_PRODUCTS];
+        let selectedCategory = 'All';
+        let selectedSubCategory = 'All';
+        let cart = {}; // { productId: qty }
+        let activeDeliveryZone = null;
+        let customerLocationChecked = false;
+        let customerCoords = null;
+
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const el = document.createElement('div');
+            const colors = type === 'error' ? 'bg-rose-600' : 'bg-slate-900';
+            el.className = `${colors} text-white px-4 py-2.5 rounded-2xl shadow-xl text-xs font-semibold whitespace-nowrap`;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => el.remove(), 3000);
+        }
+
+        function applyStoreBranding() {
+            document.getElementById('headerStoreName').textContent = settings.storeName || 'SSR MART';
+            const logoBox = document.getElementById('storeLogoContainer');
+            if (settings.logoUrl) {
+                logoBox.innerHTML = `<img src="${settings.logoUrl}" alt="Logo" class="w-full h-full object-cover">`;
+            } else {
+                logoBox.innerHTML = `<i data-lucide="shopping-basket" class="w-5 h-5 text-white"></i>`;
+            }
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+
+        function renderCategories() {
+            const catEl = document.getElementById('categoryPills');
+            const subEl = document.getElementById('subCategoryPills');
+
+            let html = `<button type="button" onclick="selectCategory('All')" class="shrink-0 flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold border transition-all ${selectedCategory === 'All' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">All Items</button>`;
+            catalogues.forEach(c => {
+                const active = selectedCategory === c.name;
+                html += `
+                    <button type="button" onclick="selectCategory('${c.name.replace(/'/g, "\\'")}')" class="shrink-0 flex items-center gap-2 pr-4 pl-1.5 py-1.5 rounded-full text-xs font-bold border transition-all ${active ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
+                        <img src="${c.imageUrl || 'https://placehold.co/64x64/e2e8f0/475569?text=' + encodeURIComponent(c.name[0] || 'C')}" class="w-8 h-8 rounded-full object-cover border border-white/60">
+                        <span>${c.name}</span>
+                    </button>
+                `;
+            });
+            catEl.innerHTML = html;
+
+            const activeCat = catalogues.find(c => c.name === selectedCategory);
+            if (activeCat && Array.isArray(activeCat.subs) && activeCat.subs.length > 0) {
+                subEl.classList.remove('hidden');
+                let subHtml = `<button type="button" onclick="selectSubCategory('All')" class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold border ${selectedSubCategory === 'All' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}">All ${activeCat.name}</button>`;
+                activeCat.subs.forEach(s => {
+                    const sActive = selectedSubCategory === s;
+                    const sImg = activeCat.subImages?.[s] || '';
+                    subHtml += `
+                        <button type="button" onclick="selectSubCategory('${s.replace(/'/g, "\\'")}')" class="shrink-0 flex items-center gap-1.5 pr-3 pl-1 py-1 rounded-full text-[11px] font-bold border ${sActive ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}">
+                            ${sImg ? `<img src="${sImg}" class="w-6 h-6 rounded-full object-cover">` : ''}
+                            <span>${s}</span>
+                        </button>
+                    `;
+                });
+                subEl.innerHTML = subHtml;
+            } else {
+                subEl.classList.add('hidden');
+            }
+        }
+
+        function selectCategory(cat) {
+            selectedCategory = cat;
+            selectedSubCategory = 'All';
+            renderCategories();
+            renderProducts();
+        }
+
+        function selectSubCategory(sub) {
+            selectedSubCategory = sub;
+            renderCategories();
+            renderProducts();
+        }
+
+        function renderProducts() {
+            const grid = document.getElementById('productsGrid');
+            const q = (document.getElementById('storeSearchInput').value || '').toLowerCase();
+            const filtered = products.filter(p => {
+                const matchCat = selectedCategory === 'All' || p.category === selectedCategory;
+                const matchSub = selectedSubCategory === 'All' || p.subCategory === selectedSubCategory;
+                const matchQ = !q || (p.name || '').toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q);
+                return matchCat && matchSub && matchQ;
+            });
+
+            if (!filtered.length) {
+                grid.innerHTML = `<div class="col-span-full py-12 text-center text-sm text-slate-400">No items match your filter.</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(p => {
+                const qty = cart[p.id] || 0;
+                const out = (Number(p.stock) || 0) <= 0;
+                return `
+                    <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+                        <div class="aspect-[4/3] bg-slate-100 overflow-hidden relative">
+                            <img src="${p.imageUrl || 'https://placehold.co/240x180/e2e8f0/64748b?text=Item'}" alt="${p.name}" class="w-full h-full object-cover">
+                            ${out ? `<span class="absolute top-2 left-2 bg-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">Out of Stock</span>` : ''}
+                        </div>
+                        <div class="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
+                            <div>
+                                <p class="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">${p.category || ''}</p>
+                                <h3 class="font-bold text-slate-900 text-sm leading-snug mt-0.5">${p.name}</h3>
+                                <p class="text-xs text-slate-500">${p.unit || ''}</p>
+                            </div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-base font-extrabold text-slate-900">₹${p.price}</span>
+                                ${qty === 0
+                                    ? `<button type="button" ${out ? 'disabled' : ''} onclick="updateCart('${p.id}', 1)" class="px-3.5 py-1.5 rounded-xl text-xs font-bold ${out ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700 text-white active:scale-95'} transition-all">+ Add</button>`
+                                    : `<div class="flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-2 py-1">
+                                            <button type="button" onclick="updateCart('${p.id}', -1)" class="w-5 h-5 flex items-center justify-center font-extrabold text-emerald-700">−</button>
+                                            <span class="text-xs font-extrabold text-emerald-800">${qty}</span>
+                                            <button type="button" onclick="updateCart('${p.id}', 1)" class="w-5 h-5 flex items-center justify-center font-extrabold text-emerald-700">+</button>
+                                       </div>`
+                                }
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateCart(productId, delta) {
+            const p = products.find(item => item.id === productId);
+            if (!p) return;
+            const next = Math.max(0, (cart[productId] || 0) + delta);
+            if (next > (Number(p.stock) || 0)) {
+                showToast(`Only ${p.stock} available in stock`, 'error');
+                return;
+            }
+            if (next === 0) delete cart[productId]; else cart[productId] = next;
+            renderProducts();
+            updateCartUI();
+        }
+
+        function getActiveRates() {
+            const zones = Array.isArray(settings.deliveryZones) ? settings.deliveryZones : [];
+            if (zones.length > 0 && activeDeliveryZone) {
+                return {
+                    deliveryCharge: Number(activeDeliveryZone.deliveryCharge) || 0,
+                    minOrderAmount: Number(activeDeliveryZone.minOrderAmount) || 0
+                };
+            }
+            return {
+                deliveryCharge: Number(settings.deliveryCharge) || 0,
+                minOrderAmount: Number(settings.minOrderAmount) || 0
+            };
+        }
+
+        function updateCartUI() {
+            const entries = Object.entries(cart);
+            const totalQty = entries.reduce((sum, [, q]) => sum + q, 0);
+            document.getElementById('cartBadgeCount').textContent = totalQty;
+
+            const listEl = document.getElementById('cartItemsList');
+            let subtotal = 0;
+
+            if (!entries.length) {
+                listEl.innerHTML = `<div class="py-10 text-center text-sm text-slate-400">Your grocery list is empty. Add items from the store!</div>`;
+            } else {
+                listEl.innerHTML = entries.map(([id, qty]) => {
+                    const p = products.find(item => item.id === id);
+                    if (!p) return '';
+                    const lineTotal = (Number(p.price) || 0) * qty;
+                    subtotal += lineTotal;
+                    return `
+                        <div class="flex items-center justify-between gap-3 p-3 bg-slate-50 rounded-2xl border border-slate-200">
+                            <div>
+                                <p class="font-bold text-slate-900 text-xs">${p.name}</p>
+                                <p class="text-[11px] text-slate-500">₹${p.price} × ${qty} = <strong class="text-slate-800">₹${lineTotal}</strong></p>
+                            </div>
+                            <div class="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-2 py-1">
+                                <button type="button" onclick="updateCart('${p.id}', -1)" class="font-extrabold text-slate-600 px-1">−</button>
+                                <span class="text-xs font-extrabold">${qty}</span>
+                                <button type="button" onclick="updateCart('${p.id}', 1)" class="font-extrabold text-emerald-600 px-1">+</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const { deliveryCharge, minOrderAmount } = getActiveRates();
+            const effectiveDelivery = subtotal > 0 ? deliveryCharge : 0;
+            const grandTotal = subtotal + effectiveDelivery;
+
+            document.getElementById('cartSubtotalAmount').textContent = `₹${subtotal}`;
+            document.getElementById('cartDeliveryAmount').textContent = effectiveDelivery > 0 ? `₹${effectiveDelivery}` : 'Free';
+            document.getElementById('cartTotalAmount').textContent = `₹${grandTotal}`;
+
+            const minBanner = document.getElementById('minOrderBanner');
+            if (minOrderAmount > 0 && subtotal > 0 && subtotal < minOrderAmount) {
+                minBanner.classList.remove('hidden');
+                minBanner.textContent = `Add ₹${minOrderAmount - subtotal} more to reach the minimum order of ₹${minOrderAmount}.`;
+            } else {
+                minBanner.classList.add('hidden');
+            }
+        }
+
+        function toggleCartDrawer(open) {
+            const drawer = document.getElementById('cartDrawer');
+            const overlay = document.getElementById('cartOverlay');
+            if (open) {
+                overlay.classList.remove('hidden');
+                drawer.classList.remove('translate-x-full');
+            } else {
+                overlay.classList.add('hidden');
+                drawer.classList.add('translate-x-full');
+            }
+        }
+
+        // Ray-casting point-in-polygon check
+        function isPointInPolygon(lat, lng, polygon) {
+            let inside = false;
+            for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+                const xi = polygon[i][0], yi = polygon[i][1];
+                const xj = polygon[j][0], yj = polygon[j][1];
+                const intersect = ((yi > lng) !== (yj > lng)) && (lat < (xj - xi) * (lng - yi) / (yj - yi) + xi);
+                if (intersect) inside = !inside;
+            }
+            return inside;
+        }
+
+        function checkCustomerLocation() {
+            const statusEl = document.getElementById('locationZoneStatus');
+            const btn = document.getElementById('checkLocBtn');
+            if (!navigator.geolocation) {
+                statusEl.className = 'text-[11px] font-semibold text-rose-600';
+                statusEl.textContent = 'Geolocation is not supported on this device/browser.';
+                return;
+            }
+            btn.disabled = true;
+            btn.textContent = 'Checking...';
+            statusEl.className = 'text-[11px] text-slate-500';
+            statusEl.textContent = 'Fetching your current GPS location...';
+
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const lat = pos.coords.latitude;
+                    const lng = pos.coords.longitude;
+                    customerCoords = { lat, lng };
+                    customerLocationChecked = true;
+                    const zones = Array.isArray(settings.deliveryZones) ? settings.deliveryZones : [];
+                    activeDeliveryZone = null;
+
+                    for (const z of zones) {
+                        if (Array.isArray(z.points) && z.points.length >= 3 && isPointInPolygon(lat, lng, z.points)) {
+                            activeDeliveryZone = z;
+                            break;
+                        }
+                    }
+
+                    if (zones.length === 0) {
+                        statusEl.className = 'text-[11px] font-semibold text-emerald-700';
+                        statusEl.textContent = 'Location verified! Standard delivery rates apply.';
+                    } else if (activeDeliveryZone) {
+                        const fee = Number(activeDeliveryZone.deliveryCharge) || 0;
+                        statusEl.className = 'text-[11px] font-semibold text-emerald-700';
+                        statusEl.textContent = `Inside "${activeDeliveryZone.name}" — Delivery: ${fee > 0 ? '₹' + fee : 'Free'}`;
+                    } else {
+                        statusEl.className = 'text-[11px] font-semibold text-rose-600';
+                        statusEl.textContent = 'Sorry, we do not deliver to your current location yet.';
+                    }
+                    btn.disabled = false;
+                    btn.innerHTML = `<i data-lucide="map-pin" class="w-3.5 h-3.5"></i><span>Update Location</span>`;
+                    if (typeof lucide !== 'undefined') lucide.createIcons();
+                    updateCartUI();
+                },
+                () => {
+                    btn.disabled = false;
+                    btn.innerHTML = `<i data-lucide="map-pin" class="w-3.5 h-3.5"></i><span>Use Current Location</span>`;
+                    if (typeof lucide !== 'undefined') lucide.createIcons();
+                    statusEl.className = 'text-[11px] font-semibold text-rose-600';
+                    statusEl.textContent = 'Location permission denied. Please allow location access.';
+                },
+                { enableHighAccuracy: true, timeout: 10000 }
+            );
+        }
+
+        async function sendOrderViaWhatsApp() {
+            const entries = Object.entries(cart);
+            if (!entries.length) return showToast('Your grocery list is empty!', 'error');
+
+            const name = document.getElementById('custName').value.trim();
+            const phone = document.getElementById('custPhone').value.trim();
+            const address = document.getElementById('custAddress').value.trim();
+            const note = document.getElementById('custNote').value.trim();
+            if (!name || !phone || !address) return showToast('Please fill Name, Phone & Address', 'error');
+
+            const zones = Array.isArray(settings.deliveryZones) ? settings.deliveryZones : [];
+            if (zones.length > 0 && !activeDeliveryZone) {
+                return showToast('Please verify you are inside a delivery zone using Current Location.', 'error');
+            }
+
+            let subtotal = 0;
+            let itemLines = '';
+            const orderItems = [];
+            entries.forEach(([id, qty]) => {
+                const p = products.find(item => item.id === id);
+                if (!p) return;
+                const lineTotal = (Number(p.price) || 0) * qty;
+                subtotal += lineTotal;
+                orderItems.push({ id: p.id, name: p.name, qty, price: p.price, unit: p.unit });
+                itemLines += `• ${p.name} (${p.unit || ''}) × ${qty} = ₹${lineTotal}\n`;
+            });
+
+            const { deliveryCharge, minOrderAmount } = getActiveRates();
+            if (minOrderAmount > 0 && subtotal < minOrderAmount) {
+                return showToast(`Minimum order is ₹${minOrderAmount}. Add ₹${minOrderAmount - subtotal} more.`, 'error');
+            }
+
+            const grandTotal = subtotal + deliveryCharge;
+            const orderId = `ORD-${Date.now()}`;
+
+            try {
+                if (ordersColRef && currentUser) {
+                    await setDoc(doc(ordersColRef, orderId), {
+                        orderId,
+                        customerName: name,
+                        customerPhone: phone,
+                        customerAddress: address,
+                        note,
+                        items: orderItems,
+                        subtotalAmount: subtotal,
+                        deliveryCharge,
+                        totalAmount: grandTotal,
+                        zoneName: activeDeliveryZone ? activeDeliveryZone.name : 'Standard',
+                        status: 'Pending',
+                        createdAt: Date.now()
+                    });
+                }
+            } catch (err) {
+                console.warn('Order log skipped:', err);
+            }
+
+            let message = `🛒 *NEW ORDER #${orderId}*\n`;
+            message += `Store: *${settings.storeName || 'SSR MART'}*\n\n`;
+            message += `*Customer Details:*\nName: ${name}\nPhone: ${phone}\nAddress: ${address}\n`;
+            if (note) message += `Note: ${note}\n`;
+            message += `\n*Order Items:*\n${itemLines}\n`;
+            message += `Items Subtotal: ₹${subtotal}\n`;
+            message += `Delivery Charge: ${deliveryCharge > 0 ? '₹' + deliveryCharge : 'Free'}\n`;
+            message += `*Total Payable: ₹${grandTotal}*\n\nPlease confirm availability and delivery time.`;
+
+            const waNum = (settings.whatsappNumber || '919876543210').replace(/\D/g, '');
+            const waUrl = `https://wa.me/${waNum}?text=${encodeURIComponent(message)}`;
+            // Android WebView/TWA-friendly external link launch
+            const waLink = document.createElement('a');
+            waLink.href = waUrl;
+            waLink.target = '_blank';
+            waLink.rel = 'noopener noreferrer';
+            document.body.appendChild(waLink);
+            waLink.click();
+            waLink.remove();
+            showToast('Opening WhatsApp with your order!');
+        }
+
+        // Replace these values with your real Firebase Console project keys before uploading to Play Store
+const FALLBACK_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyCCNKwl839lWURRdedx3_mhvZOnrD2OYWw",
+            authDomain: "store-2775d.firebaseapp.com",
+            projectId: "store-2775d",
+            storageBucket: "store-2775d.firebasestorage.app",
+            messagingSenderId: "961467320644",
+            appId: "1:961467320644:web:09694bd6fa95c8ed68af11",
+            measurementId: "G-VEMNZYE8Q6"
+        };
+
+        async function initStore() {
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+            applyStoreBranding();
+            renderCategories();
+            renderProducts();
+            updateCartUI();
+
+            try {
+                const firebaseConfig = typeof __firebase_config !== 'undefined'
+                    ? JSON.parse(__firebase_config)
+                    : FALLBACK_FIREBASE_CONFIG;
+
+                if (firebaseConfig) {
+                    const app = initializeApp(firebaseConfig);
+                    db = getFirestore(app);
+                    auth = getAuth(app);
+                    settingsDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'store');
+                    cataloguesColRef = collection(db, 'artifacts', appId, 'public', 'data', 'catalogues');
+                    productsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'products');
+                    ordersColRef = collection(db, 'artifacts', appId, 'public', 'data', 'orders');
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+
+                    onAuthStateChanged(auth, (user) => {
+                        currentUser = user;
+                        if (user) {
+                            onSnapshot(settingsDocRef, (snap) => {
+                                if (snap.exists()) {
+                                    settings = { ...DEFAULT_SETTINGS, ...snap.data() };
+                                    applyStoreBranding();
+                                    updateCartUI();
+                                }
+                            }, () => {});
+                            onSnapshot(cataloguesColRef, (snap) => {
+                                if (!snap.empty) {
+                                    catalogues = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                                    renderCategories();
+                                }
+                            }, () => {});
+                            onSnapshot(productsColRef, (snap) => {
+                                if (!snap.empty) {
+                                    products = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                                    renderProducts();
+                                }
+                            }, () => {});
+                        }
+                    });
+                }
+            } catch (err) {
+                console.warn('Preview mode active:', err);
+            }
+        }
+
+        Object.assign(window, {
+            selectCategory, selectSubCategory, renderProducts,
+            updateCart, toggleCartDrawer, checkCustomerLocation, sendOrderViaWhatsApp
+        });
+
+        window.onload = initStore;
+    </script>
+</body>
+</html>

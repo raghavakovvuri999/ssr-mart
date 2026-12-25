@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SSR MART — Admin Panel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-2xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+                    <i data-lucide="shield-check" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-base sm:text-xl font-extrabold text-slate-900 leading-tight truncate">SSR MART Admin</h1>
+                    <p class="text-[11px] sm:text-xs text-emerald-600 font-semibold truncate">Inventory, Orders & Alerts</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="openProductModal()" class="px-3 sm:px-4 py-2 sm:py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm transition-all active:scale-95 whitespace-nowrap">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>Add Product</span>
+                </button>
+                <button type="button" id="adminAuthBtn" onclick="openAdminLoginModal()" class="px-3 sm:px-4 py-2 sm:py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl font-bold text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap">
+                    <i data-lucide="log-in" class="w-4 h-4"></i>
+                    <span id="adminAuthBtnLabel">Sign In</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Dashboard -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- KPI Stats -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm">
+                <p class="text-sm font-semibold text-slate-500">Incoming Orders</p>
+                <p id="statOrdersCount" class="text-3xl font-extrabold text-slate-900 mt-1">0</p>
+            </div>
+            <div class="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm">
+                <p class="text-sm font-semibold text-slate-500">Total Products</p>
+                <p id="statProductsCount" class="text-3xl font-extrabold text-emerald-600 mt-1">0</p>
+            </div>
+            <div class="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm">
+                <p class="text-sm font-semibold text-slate-500">Categories</p>
+                <p id="statCataloguesCount" class="text-3xl font-extrabold text-slate-900 mt-1">0</p>
+            </div>
+            <div class="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm">
+                <p class="text-sm font-semibold text-slate-500">Delivery Zones</p>
+                <p id="statZonesCount" class="text-3xl font-extrabold text-slate-900 mt-1">0</p>
+            </div>
+        </div>
+
+        <!-- Low Stock & Out-of-Stock Reminder Alert Banner -->
+        <div id="lowStockBanner" class="hidden bg-amber-50 border border-amber-200 rounded-3xl p-4 sm:p-5 space-y-3 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 text-amber-900 font-bold text-base sm:text-lg">
+                    <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 shrink-0"></i>
+                    <span>Low Stock & Out-of-Stock Reminders</span>
+                </div>
+                <span id="lowStockCountBadge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-600 text-white">0</span>
+            </div>
+            <div id="lowStockItemsList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        </div>
+
+        <!-- Incoming Orders Card -->
+        <div class="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 class="font-extrabold text-slate-900 text-lg flex items-center gap-2">
+                    <i data-lucide="shopping-bag" class="w-5 h-5 text-emerald-600"></i>
+                    Incoming Orders
+                </h2>
+            </div>
+            <div id="ordersList" class="space-y-3"></div>
+        </div>
+
+        <!-- Products Inventory Table -->
+        <div class="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <h2 class="font-extrabold text-slate-900 text-lg flex items-center gap-2">
+                    <i data-lucide="package" class="w-5 h-5 text-emerald-600"></i>
+                    Products & Stock Alerts
+                </h2>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="downloadProductsExcel()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl font-bold text-xs flex items-center gap-1.5 whitespace-nowrap">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span>Download Excel</span>
+                    </button>
+                    <label class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+                        <i data-lucide="upload" class="w-4 h-4"></i>
+                        <span>Upload Excel</span>
+                        <input type="file" id="excelUploadInput" accept=".xlsx,.xls,.csv" onchange="uploadProductsExcel(event)" class="hidden">
+                    </label>
+                    <input type="text" id="adminSearchInput" oninput="renderAdminTable()" placeholder="Search products..." class="w-full sm:w-56 px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-[640px] text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500 whitespace-nowrap">
+                            <th class="py-3 px-3">Product</th>
+                            <th class="py-3 px-3">Category</th>
+                            <th class="py-3 px-3">Price</th>
+                            <th class="py-3 px-3">Stock</th>
+                            <th class="py-3 px-3 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminProductsTableBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Store Settings Card -->
+        <div class="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+            <h2 class="font-extrabold text-slate-900 text-base flex items-center gap-2">
+                <i data-lucide="settings" class="w-5 h-5 text-slate-700"></i>
+                Store Settings
+            </h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Store Name</label>
+                    <input type="text" id="settingStoreName" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">WhatsApp Number</label>
+                    <input type="text" id="settingWhatsapp" placeholder="919876543210" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Delivery Fee (₹)</label>
+                    <input type="number" id="settingDeliveryCharge" min="0" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Min. Order (₹)</label>
+                    <input type="number" id="settingMinOrder" min="0" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                </div>
+            </div>
+            <button type="button" onclick="saveStoreSettings()" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-2xl">Save Settings</button>
+        </div>
+    </main>
+
+    <!-- Add / Edit Product Modal -->
+    <div id="productModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                <h3 id="productModalTitle" class="font-extrabold text-slate-900 text-base">Add Product</h3>
+                <button type="button" onclick="closeProductModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-3 overflow-y-auto">
+                <input type="hidden" id="editProductId">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Product Name *</label>
+                    <input type="text" id="prodNameInput" placeholder="e.g. Fresh Tomatoes" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+                        <select id="prodCatInput" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Sub-Category</label>
+                        <input type="text" id="prodSubCatInput" placeholder="Optional" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Price (₹)</label>
+                        <input type="number" id="prodPriceInput" min="0" step="1" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Unit</label>
+                        <input type="text" id="prodUnitInput" placeholder="1 kg" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Stock</label>
+                        <input type="number" id="prodStockInput" min="0" step="1" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Low Stock Alert</label>
+                        <input type="number" id="prodLowStockInput" min="0" step="1" placeholder="10" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Image URL (optional)</label>
+                    <input type="url" id="prodImageUrlInput" placeholder="https://..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                </div>
+                <div class="pt-2 border-t border-slate-100 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-bold text-slate-700">Variants (e.g. 500 g, 1 kg, 2 kg)</label>
+                        <button type="button" onclick="addVariantRow()" class="text-[11px] font-bold text-emerald-600 hover:underline">+ Add Variant</button>
+                    </div>
+                    <div id="variantsContainer" class="space-y-2"></div>
+                </div>
+            </div>
+            <div class="p-4 border-t border-slate-100 flex justify-end gap-2 bg-slate-50">
+                <button type="button" onclick="closeProductModal()" class="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-xs font-bold rounded-xl">Cancel</button>
+                <button type="button" onclick="saveProduct()" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl">Save Product</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Login Modal -->
+    <div id="adminLoginModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="font-extrabold text-slate-900 text-base">Admin Sign In</h3>
+                <button type="button" onclick="closeAdminLoginModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <input type="email" id="adminEmailInput" placeholder="admin@ssrmart.com" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+            <input type="password" id="adminPasswordInput" placeholder="Password" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+            <button type="button" onclick="adminSignIn()" class="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm rounded-2xl">Sign In</button>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Paste your live Firebase Console keys here for production hosting
+        const FALLBACK_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyCCNKwl839lWURRdedx3_mhvZOnrD2OYWw",
+            authDomain: "store-2775d.firebaseapp.com",
+            projectId: "store-2775d",
+            storageBucket: "store-2775d.firebasestorage.app",
+            messagingSenderId: "961467320644",
+            appId: "1:961467320644:web:09694bd6fa95c8ed68af11",
+            measurementId: "G-VEMNZYE8Q6"
+        };
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        let db = null, auth = null, currentUser = null;
+        let settingsDocRef = null, productsColRef = null, ordersColRef = null;
+
+        let settings = { storeName: 'SSR MART', whatsappNumber: '917995623288', deliveryCharge: 10, minOrderAmount: 0, deliveryZones: [] };
+        let catalogues = [
+            { id: 'cat-veg', name: 'Vegetables' },
+            { id: 'cat-fruits', name: 'Fruits' },
+            { id: 'cat-dairy', name: 'Dairy' },
+            { id: 'cat-staples', name: 'Staples' }
+        ];
+        let products = [
+            { id: 'p-1', name: 'Fresh Tomatoes', category: 'Vegetables', subCategory: 'Fresh', price: 32, unit: '1 kg', stock: 100, lowStockThreshold: 10, imageUrl: 'https://placehold.co/120x120/fee2e2/991b1b?text=Tomato', variants: [] },
+            { id: 'p-2', name: 'Sona Masoori Rice', category: 'Staples', subCategory: 'Rice', price: 65, unit: '1 kg', stock: 8, lowStockThreshold: 10, imageUrl: 'https://placehold.co/120x120/f3e8ff/6b21a8?text=Rice', variants: [] },
+            { id: 'p-3', name: 'Full Cream Milk', category: 'Dairy', subCategory: 'Milk', price: 34, unit: '500 ml', stock: 0, lowStockThreshold: 10, imageUrl: 'https://placehold.co/120x120/dbeafe/1d4ed8?text=Milk', variants: [] }
+        ];
+        let orders = [
+            { orderId: 'SSR-104281', customerName: 'Ravi Kumar', customerPhone: '9876543210', status: 'Pending', totalAmount: 320, items: [{ id: 'p-1', name: 'Fresh Tomatoes', qty: 10, price: 32 }] }
+        ];
+
+        function showToast(msg, type = 'success') {
+            const c = document.getElementById('toastContainer');
+            const el = document.createElement('div');
+            el.className = `${type === 'error' ? 'bg-rose-600' : 'bg-slate-900'} text-white px-4 py-2.5 rounded-2xl shadow-lg text-xs font-semibold`;
+            el.textContent = msg;
+            c.appendChild(el);
+            setTimeout(() => el.remove(), 3500);
+        }
+
+        function renderAll() {
+            document.getElementById('statOrdersCount').textContent = orders.length;
+            document.getElementById('statProductsCount').textContent = products.length;
+            document.getElementById('statCataloguesCount').textContent = catalogues.length;
+            document.getElementById('statZonesCount').textContent = Array.isArray(settings.deliveryZones) ? settings.deliveryZones.length : 0;
+
+            document.getElementById('settingStoreName').value = settings.storeName || '';
+            document.getElementById('settingWhatsapp').value = settings.whatsappNumber || '';
+            document.getElementById('settingDeliveryCharge').value = settings.deliveryCharge || 0;
+            document.getElementById('settingMinOrder').value = settings.minOrderAmount || 0;
+
+            renderLowStockAlerts();
+            renderOrders();
+            renderAdminTable();
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+
+        function renderLowStockAlerts() {
+            const banner = document.getElementById('lowStockBanner');
+            const badge = document.getElementById('lowStockCountBadge');
+            const list = document.getElementById('lowStockItemsList');
+            const lowItems = [];
+            products.forEach(p => {
+                if (Array.isArray(p.variants) && p.variants.length > 0) {
+                    p.variants.forEach(v => {
+                        const stock = Number(v.stock) || 0;
+                        const threshold = v.lowStockThreshold !== undefined ? Number(v.lowStockThreshold) : (p.lowStockThreshold !== undefined ? Number(p.lowStockThreshold) : 10);
+                        if (stock <= threshold) {
+                            lowItems.push({ id: p.id, name: `${p.name} (${v.label})`, stock, threshold });
+                        }
+                    });
+                } else {
+                    const stock = Number(p.stock) || 0;
+                    const threshold = p.lowStockThreshold !== undefined ? Number(p.lowStockThreshold) : 10;
+                    if (stock <= threshold) {
+                        lowItems.push({ id: p.id, name: p.name, stock, threshold });
+                    }
+                }
+            });
+            if (lowItems.length === 0) {
+                banner.classList.add('hidden');
+                return;
+            }
+            banner.classList.remove('hidden');
+            badge.textContent = `${lowItems.length} alert${lowItems.length > 1 ? 's' : ''}`;
+            list.innerHTML = lowItems.map(item => {
+                const isOut = item.stock === 0;
+                return `
+                    <div class="p-3.5 rounded-2xl border ${isOut ? 'bg-rose-50 border-rose-200' : 'bg-white border-amber-200'} flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="font-bold text-sm text-slate-900 truncate">${item.name}</p>
+                            <p class="text-xs ${isOut ? 'text-rose-600 font-bold' : 'text-amber-700 font-semibold'}">
+                                ${isOut ? 'Out of Stock!' : `Only ${item.stock} left`} (Alert at ≤ ${item.threshold})
+                            </p>
+                        </div>
+                        <button type="button" onclick="openProductModal('${item.id}')" class="px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl shrink-0">
+                            Restock
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderOrders() {
+            const el = document.getElementById('ordersList');
+            if (orders.length === 0) {
+                el.innerHTML = `<p class="text-sm text-slate-400 py-4 text-center">No incoming orders yet.</p>`;
+                return;
+            }
+            el.innerHTML = orders.map(o => `
+                <div class="p-4 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <p class="font-bold text-sm text-slate-900">#${o.orderId} — ${o.customerName || 'Customer'} <span class="ml-1 px-2.5 py-0.5 rounded-full text-xs ${o.status === 'Confirmed' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${o.status}</span></p>
+                        <p class="text-xs text-slate-600 mt-1">${(o.items || []).map(i => `${i.name} × ${i.qty}`).join(', ')} • <strong>₹${o.totalAmount || 0}</strong></p>
+                    </div>
+                    ${o.status !== 'Confirmed' ? `<button type="button" onclick="confirmOrderAndDeductStock('${o.orderId}')" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl shrink-0">Confirm & Deduct Stock</button>` : ''}
+                </div>
+            `).join('');
+        }
+
+        async function confirmOrderAndDeductStock(orderId) {
+            const ord = orders.find(o => o.orderId === orderId);
+            if (!ord) return;
+            ord.status = 'Confirmed';
+            const triggeredAlerts = [];
+            for (const item of (ord.items || [])) {
+                const p = products.find(pr => pr.id === item.id || pr.name === item.name || (item.name && item.name.startsWith(pr.name + ' (')));
+                if (p) {
+                    const qty = Number(item.qty) || 1;
+                    const varMatch = (p.variants || []).find(v => item.name === `${p.name} (${v.label})`);
+                    if (varMatch) {
+                        varMatch.stock = Math.max(0, (Number(varMatch.stock) || 0) - qty);
+                        const threshold = varMatch.lowStockThreshold !== undefined ? Number(varMatch.lowStockThreshold) : 10;
+                        if (varMatch.stock <= threshold) {
+                            triggeredAlerts.push(varMatch.stock === 0 ? `${p.name} (${varMatch.label}) OUT OF STOCK` : `${p.name} (${varMatch.label}) ${varMatch.stock} left`);
+                        }
+                    } else {
+                        p.stock = Math.max(0, (Number(p.stock) || 0) - qty);
+                        const threshold = p.lowStockThreshold !== undefined ? Number(p.lowStockThreshold) : 10;
+                        if (p.stock <= threshold) {
+                            triggeredAlerts.push(p.stock === 0 ? `${p.name} (OUT OF STOCK)` : `${p.name} (${p.stock} left)`);
+                        }
+                    }
+                    if (productsColRef && currentUser) await setDoc(doc(productsColRef, p.id), p);
+                }
+            }
+            if (ordersColRef && currentUser) await setDoc(doc(ordersColRef, orderId), ord);
+            renderAll();
+            if (triggeredAlerts.length > 0) {
+                showToast(`Low Stock Reminder: ${triggeredAlerts.join(', ')}`, 'error');
+            } else {
+                showToast(`Order #${orderId} confirmed & stock updated!`);
+            }
+        }
+
+        function renderAdminTable() {
+            const tbody = document.getElementById('adminProductsTableBody');
+            const q = (document.getElementById('adminSearchInput').value || '').toLowerCase();
+            const filtered = products.filter(p => (p.name || '').toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q));
+            tbody.innerHTML = filtered.length ? filtered.map(p => {
+                const stock = Number(p.stock) || 0;
+                const threshold = p.lowStockThreshold !== undefined ? Number(p.lowStockThreshold) : 10;
+                const badgeClass = stock === 0 ? 'bg-rose-100 text-rose-700' : (stock <= threshold ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700');
+                const badgeText = stock === 0 ? 'Out of Stock' : (stock <= threshold ? `${stock} (Low)` : `${stock}`);
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-3.5 px-3 align-middle"><div class="flex items-center gap-3 min-w-[180px]"><img src="${p.imageUrl || 'https://placehold.co/80x80/e2e8f0/64748b?text=Item'}" class="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0"><div class="min-w-0"><p class="font-bold text-slate-900 text-sm truncate">${p.name}</p><p class="text-xs text-slate-500 truncate">${p.unit || ''}</p></div></div></td>
+                        <td class="py-3.5 px-3 text-sm text-slate-600 align-middle whitespace-nowrap">${p.category || ''}${p.subCategory ? ' / ' + p.subCategory : ''}</td>
+                        <td class="py-3.5 px-3 text-sm font-bold text-slate-900 align-middle whitespace-nowrap">₹${p.price}</td>
+                        <td class="py-3.5 px-3 align-middle whitespace-nowrap"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${badgeClass}">${badgeText}</span></td>
+                        <td class="py-3.5 px-3 text-right align-middle whitespace-nowrap">
+                            <button type="button" onclick="openProductModal('${p.id}')" class="p-2 text-slate-400 hover:text-blue-600"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                            <button type="button" onclick="deleteProduct('${p.id}')" class="p-2 text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('') : `<tr><td colspan="5" class="py-6 text-center text-sm text-slate-400">No products found.</td></tr>`;
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+
+        function addVariantRow(label = '', price = '', stock = 100, lowStockThreshold = 10) {
+            const c = document.getElementById('variantsContainer');
+            const row = document.createElement('div');
+            row.className = 'grid grid-cols-12 items-center gap-1.5 variant-row';
+            row.innerHTML = `
+                <input type="text" placeholder="e.g. 500 g" value="${label}" class="var-label col-span-4 px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                <input type="number" placeholder="₹" value="${price}" class="var-price col-span-3 px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                <input type="number" placeholder="Stock" value="${stock}" class="var-stock col-span-2 px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                <input type="number" placeholder="Alert" value="${lowStockThreshold}" class="var-alert col-span-2 px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                <button type="button" onclick="this.parentElement.remove()" class="col-span-1 text-rose-500 hover:text-rose-700 font-bold text-sm text-center">×</button>
+            `;
+            c.appendChild(row);
+        }
+
+        function openProductModal(prodId = null) {
+            const catSel = document.getElementById('prodCatInput');
+            catSel.innerHTML = catalogues.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+            document.getElementById('variantsContainer').innerHTML = '';
+
+            const p = prodId ? products.find(x => x.id === prodId) : null;
+            document.getElementById('productModalTitle').textContent = p ? 'Edit Product' : 'Add Product';
+            document.getElementById('editProductId').value = p ? p.id : '';
+            document.getElementById('prodNameInput').value = p ? p.name : '';
+            document.getElementById('prodCatInput').value = p ? p.category : (catalogues[0]?.name || 'General');
+            document.getElementById('prodSubCatInput').value = p ? (p.subCategory || '') : '';
+            document.getElementById('prodPriceInput').value = p ? p.price : '';
+            document.getElementById('prodUnitInput').value = p ? (p.unit || '') : '1 kg';
+            document.getElementById('prodStockInput').value = p ? (p.stock ?? 0) : 100;
+            document.getElementById('prodLowStockInput').value = p ? (p.lowStockThreshold ?? 10) : 10;
+            document.getElementById('prodImageUrlInput').value = p ? (p.imageUrl || '') : '';
+
+            if (p && Array.isArray(p.variants) && p.variants.length > 0) {
+                p.variants.forEach(v => addVariantRow(v.label, v.price, v.stock ?? 0, v.lowStockThreshold ?? 10));
+            }
+            document.getElementById('productModal').classList.remove('hidden');
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+
+        function closeProductModal() {
+            document.getElementById('productModal').classList.add('hidden');
+        }
+
+        async function saveProduct() {
+            const name = document.getElementById('prodNameInput').value.trim();
+            if (!name) return showToast('Please enter a product name.', 'error');
+
+            const id = document.getElementById('editProductId').value || ('p-' + Date.now());
+            const variants = [...document.querySelectorAll('.variant-row')].map(row => ({
+                label: row.querySelector('.var-label').value.trim(),
+                price: Math.max(0, parseFloat(row.querySelector('.var-price').value) || 0),
+                stock: Math.max(0, parseInt(row.querySelector('.var-stock').value, 10) || 0),
+                lowStockThreshold: Math.max(0, parseInt(row.querySelector('.var-alert').value, 10) || 10)
+            })).filter(v => v.label);
+
+            const obj = {
+                id,
+                name,
+                category: document.getElementById('prodCatInput').value || 'General',
+                subCategory: document.getElementById('prodSubCatInput').value.trim(),
+                price: Math.max(0, parseFloat(document.getElementById('prodPriceInput').value) || 0),
+                unit: document.getElementById('prodUnitInput').value.trim() || '1 unit',
+                stock: Math.max(0, parseInt(document.getElementById('prodStockInput').value, 10) || 0),
+                lowStockThreshold: Math.max(0, parseInt(document.getElementById('prodLowStockInput').value, 10) || 10),
+                imageUrl: document.getElementById('prodImageUrlInput').value.trim() || ('https://placehold.co/120x120/e2e8f0/475569?text=' + encodeURIComponent(name.slice(0, 8))),
+                variants
+            };
+
+            if (!productsColRef || !currentUser) {
+                return showToast('Please sign in to Firebase before saving products.', 'error');
+            }
+
+            const idx = products.findIndex(p => p.id === id);
+            try {
+                await setDoc(doc(productsColRef, id), obj);
+                if (idx >= 0) products[idx] = obj;
+                else products.unshift(obj);
+                closeProductModal();
+                renderAll();
+                showToast(idx >= 0 ? 'Product updated in Firebase!' : 'Product added to Firebase!');
+            } catch (error) {
+                console.error('Product save failed:', error);
+                showToast('Could not save product: ' + (error.message || error), 'error');
+            }
+        }
+
+        async function deleteProduct(id) {
+            if (!productsColRef || !currentUser) return showToast('Please sign in first.', 'error');
+            try {
+                await deleteDoc(doc(productsColRef, id));
+                products = products.filter(p => p.id !== id);
+                renderAll();
+                showToast('Product deleted from Firebase');
+            } catch (error) {
+                console.error('Product delete failed:', error);
+                showToast('Could not delete product: ' + (error.message || error), 'error');
+            }
+        }
+
+        function downloadProductsExcel() {
+            if (typeof XLSX === 'undefined') return showToast('Excel library not loaded yet.', 'error');
+            const rows = products.map(p => ({
+                ID: p.id || '',
+                Name: p.name || '',
+                Category: p.category || 'General',
+                SubCategory: p.subCategory || '',
+                Price: Number(p.price) || 0,
+                Unit: p.unit || '1 unit',
+                Stock: Number(p.stock) || 0,
+                LowStockAlert: p.lowStockThreshold !== undefined ? Number(p.lowStockThreshold) : 10,
+                ImageURL: p.imageUrl || ''
+            }));
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Products');
+            XLSX.writeFile(wb, 'SSR_MART_Products.xlsx');
+            showToast(`Downloaded ${rows.length} products to Excel!`);
+        }
+
+        async function uploadProductsExcel(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            if (typeof XLSX === 'undefined') return showToast('Excel library not loaded yet.', 'error');
+            try {
+                const data = await file.arrayBuffer();
+                const wb = XLSX.read(data, { type: 'array' });
+                const ws = wb.Sheets[wb.SheetNames[0]];
+                const rows = XLSX.utils.sheet_to_json(ws);
+                if (!rows.length) return showToast('Excel file is empty.', 'error');
+
+                let updated = 0, added = 0;
+                for (const r of rows) {
+                    const name = String(r.Name || r.name || '').trim();
+                    if (!name) continue;
+                    const id = String(r.ID || r.id || ('p-' + Date.now() + '-' + Math.floor(Math.random() * 1000))).trim();
+                    const existingIdx = products.findIndex(p => p.id === id);
+                    const obj = {
+                        id,
+                        name,
+                        category: String(r.Category || r.category || 'General').trim(),
+                        subCategory: String(r.SubCategory || r.subCategory || '').trim(),
+                        price: Math.max(0, parseFloat(r.Price ?? r.price) || 0),
+                        unit: String(r.Unit || r.unit || '1 unit').trim(),
+                        stock: Math.max(0, parseInt(r.Stock ?? r.stock, 10) || 0),
+                        lowStockThreshold: Math.max(0, parseInt(r.LowStockAlert ?? r.lowStockThreshold, 10) || 10),
+                        imageUrl: String(r.ImageURL || r.imageUrl || ('https://placehold.co/120x120/e2e8f0/475569?text=' + encodeURIComponent(name.slice(0, 8)))).trim(),
+                        variants: existingIdx >= 0 && Array.isArray(products[existingIdx].variants) ? products[existingIdx].variants : []
+                    };
+                    if (existingIdx >= 0) {
+                        products[existingIdx] = obj;
+                        updated++;
+                    } else {
+                        products.unshift(obj);
+                        added++;
+                    }
+                    if (productsColRef && currentUser) {
+                        await setDoc(doc(productsColRef, id), obj);
+                    }
+                }
+                renderAll();
+                showToast(`Bulk upload complete! Updated: ${updated}, Added: ${added}`);
+            } catch (e) {
+                showToast('Failed to read Excel file: ' + e.message, 'error');
+            } finally {
+                event.target.value = '';
+            }
+        }
+
+        async function saveStoreSettings() {
+            if (!settingsDocRef || !currentUser) return showToast('Please sign in first.', 'error');
+            const updated = {
+                ...settings,
+                storeName: document.getElementById('settingStoreName').value.trim() || 'SSR MART',
+                whatsappNumber: document.getElementById('settingWhatsapp').value.trim(),
+                deliveryCharge: Math.max(0, parseFloat(document.getElementById('settingDeliveryCharge').value) || 0),
+                minOrderAmount: Math.max(0, parseFloat(document.getElementById('settingMinOrder').value) || 0)
+            };
+            try {
+                await setDoc(settingsDocRef, updated, { merge: true });
+                settings = updated;
+                showToast('Store settings saved to Firebase!');
+            } catch (error) {
+                console.error('Settings save failed:', error);
+                showToast('Could not save settings: ' + (error.message || error), 'error');
+            }
+        }
+
+        function openAdminLoginModal() {
+            if (currentUser) {
+                signOut(auth);
+                currentUser = null;
+                document.getElementById('adminAuthBtnLabel').textContent = 'Sign In';
+                showToast('Signed out');
+                return;
+            }
+            document.getElementById('adminLoginModal').classList.remove('hidden');
+        }
+
+        function closeAdminLoginModal() {
+            document.getElementById('adminLoginModal').classList.add('hidden');
+        }
+
+        async function adminSignIn() {
+            if (!auth) return showToast('Add real Firebase keys to enable login.', 'error');
+            const email = document.getElementById('adminEmailInput').value.trim();
+            const pass = document.getElementById('adminPasswordInput').value;
+            try {
+                await signInWithEmailAndPassword(auth, email, pass);
+                closeAdminLoginModal();
+                showToast('Signed in as Admin!');
+            } catch (e) {
+                showToast('Sign-in failed: ' + e.message, 'error');
+            }
+        }
+
+        function initAdmin() {
+            renderAll();
+            const firebaseConfig = typeof __firebase_config !== 'undefined'
+                ? JSON.parse(__firebase_config)
+                : FALLBACK_FIREBASE_CONFIG;
+
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                settingsDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'store');
+                productsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'products');
+                ordersColRef = collection(db, 'artifacts', appId, 'public', 'data', 'orders');
+
+                onAuthStateChanged(auth, (user) => {
+                    currentUser = user;
+                    document.getElementById('adminAuthBtnLabel').textContent = user ? 'Sign Out' : 'Sign In';
+                    if (user) {
+                        onSnapshot(settingsDocRef, (s) => {
+                            if (s.exists()) settings = { ...settings, ...s.data() };
+                            renderAll();
+                        }, (error) => { console.error('Settings listener:', error); showToast('Settings read failed: ' + error.message, 'error'); });
+                        onSnapshot(productsColRef, (s) => {
+                            products = s.docs.map(d => ({ id: d.id, ...d.data() }));
+                            renderAll();
+                        }, (error) => { console.error('Products listener:', error); showToast('Products read failed: ' + error.message, 'error'); });
+                        onSnapshot(ordersColRef, (s) => {
+                            orders = s.docs.map(d => ({ orderId: d.id, ...d.data() }));
+                            renderAll();
+                        }, (error) => { console.error('Orders listener:', error); showToast('Orders read failed: ' + error.message, 'error'); });
+                    }
+                }, (error) => {
+                    console.error('Authentication state error:', error);
+                    showToast('Firebase authentication error: ' + error.message, 'error');
+                });
+            } catch (error) {
+                console.error('Firebase initialization failed:', error);
+                showToast('Firebase initialization failed: ' + error.message, 'error');
+            }
+        }
+
+        Object.assign(window, {
+            openProductModal, closeProductModal, addVariantRow, saveProduct, deleteProduct,
+            downloadProductsExcel, uploadProductsExcel,
+            confirmOrderAndDeductStock, saveStoreSettings, renderAdminTable,
+            openAdminLoginModal, closeAdminLoginModal, adminSignIn
+        });
+
+        window.onload = initAdmin;
+    </script>
+</body>
+</html>
